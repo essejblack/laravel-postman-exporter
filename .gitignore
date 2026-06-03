@@ -1,0 +1,8 @@
+/packages
+/vendor
+/.idea
+/.vscode
+.DS_Store
+composer.lock
+.phpunit.result.cache
+.env

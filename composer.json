@@ -1,0 +1,46 @@
+{
+  "name": "essejblack/laravel-postman-exporter",
+  "description": "Export Laravel routes and FormRequest validation rules as a Postman collection.",
+  "type": "library",
+  "license": "MIT",
+  "keywords": [
+    "laravel",
+    "postman",
+    "api",
+    "routes",
+    "validation",
+    "collection",
+    "exporter"
+  ],
+  "authors": [
+    {
+      "name": "Ehsan Jahanara",
+      "email": "ehsan.jnra@gmail.com"
+    }
+  ],
+  "autoload": {
+    "psr-4": {
+      "Ehsan\\PostmanExporter\\": "src/"
+    }
+  },
+  "require": {
+    "php": "^8.2",
+    "illuminate/support": "^10.0|^11.0|^12.0|^13.0",
+    "illuminate/routing": "^10.0|^11.0|^12.0|^13.0",
+    "illuminate/console": "^10.0|^11.0|^12.0|^13.0",
+    "illuminate/filesystem": "^10.0|^11.0|^12.0|^13.0"
+  },
+  "require-dev": {
+    "laravel/framework": "^10.0|^11.0|^12.0|^13.0",
+    "orchestra/testbench": "^8.0|^9.0|^10.0|^11.0"
+  },
+  "extra": {
+    "laravel": {
+      "providers": [
+        "Ehsan\\PostmanExporter\\LaravelPostmanExporterServiceProvider"
+      ]
+    }
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true
+}
