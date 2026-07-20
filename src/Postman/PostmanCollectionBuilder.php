@@ -164,8 +164,12 @@ class PostmanCollectionBuilder
         $method = strtoupper($route['method']);
         $uri = $route['uri'];
 
-        $body = $this->makeBody($route['validation']);
-        $url = $this->makeUrl($uri, $route['parameters']);
+        $usesQueryString = in_array($method, ['GET', 'HEAD', 'DELETE'], true);
+
+        $body = $usesQueryString ? [] : $this->makeBody($route['validation']);
+        $query = $usesQueryString ? $this->makeQuery($route['validation']) : [];
+
+        $url = $this->makeUrl($uri, $route['parameters'], $query);
 
         $request = [
             'method' => $method,
@@ -173,7 +177,7 @@ class PostmanCollectionBuilder
             'url' => $url,
         ];
 
-        if ($body !== [] && ! in_array($method, ['GET', 'HEAD', 'DELETE'], true)) {
+        if ($body !== []) {
             $request['body'] = [
                 'mode' => 'raw',
                 'raw' => json_encode($body, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
@@ -191,7 +195,92 @@ class PostmanCollectionBuilder
         ];
     }
 
-    protected function makeUrl(string $uri, array $parameters): array
+    /*
+     * GET/HEAD/DELETE requests carry their FormRequest fields as query
+     * parameters instead of a JSON body. Optional fields (nullable/sometimes)
+     * are exported disabled, so they show up unchecked in Postman's Params
+     * tab without polluting every request by default.
+     */
+    protected function makeQuery(array $validation): array
+    {
+        $query = [];
+
+        foreach ($validation as $field => $rules) {
+            // Parent of nested fields (e.g. "node_user_ids" when
+            // "node_user_ids.*" exists) — only the leaves become params.
+            if ($this->hasNestedFields($field, $validation)) {
+                continue;
+            }
+
+            $query[] = [
+                'key' => $this->queryKey($field),
+                'value' => $this->stringifyQueryValue(
+                    $this->sampleValueFactory->make($field, $rules)
+                ),
+                'disabled' => $this->isOptionalField($field, $validation),
+            ];
+        }
+
+        return $query;
+    }
+
+    protected function hasNestedFields(string $field, array $validation): bool
+    {
+        foreach (array_keys($validation) as $other) {
+            if ($other !== $field && str_starts_with($other, $field . '.')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function queryKey(string $field): string
+    {
+        $segments = explode('.', str_replace('*', '0', $field));
+
+        $key = array_shift($segments);
+
+        foreach ($segments as $segment) {
+            $key .= '[' . $segment . ']';
+        }
+
+        return $key;
+    }
+
+    protected function stringifyQueryValue(mixed $value): string
+    {
+        if (is_bool($value)) {
+            return $value ? '1' : '0';
+        }
+
+        if (is_array($value)) {
+            return '';
+        }
+
+        return (string) $value;
+    }
+
+    protected function isOptionalField(string $field, array $validation): bool
+    {
+        // "node_user_ids.*" is optional when "node_user_ids" is nullable,
+        // so walk the field and each of its ancestors.
+        $segments = explode('.', $field);
+
+        while ($segments !== []) {
+            $rules = $validation[implode('.', $segments)] ?? [];
+
+            if (in_array('nullable', $rules, true) || in_array('sometimes', $rules, true)) {
+                return true;
+            }
+
+            array_pop($segments);
+        }
+
+        return false;
+    }
+
+    protected function makeUrl(string $uri, array $parameters, array $query = []): array
     {
         $rawUri = preg_replace('/\{([^}]+)\}/', ':$1', $uri);
 
@@ -222,6 +311,19 @@ class PostmanCollectionBuilder
 
         if ($variables !== []) {
             $url['variable'] = $variables;
+        }
+
+        if ($query !== []) {
+            $url['query'] = $query;
+
+            $enabled = array_filter($query, fn (array $param) => empty($param['disabled']));
+
+            if ($enabled !== []) {
+                $url['raw'] .= '?' . implode('&', array_map(
+                    fn (array $param) => $param['key'] . '=' . $param['value'],
+                    $enabled
+                ));
+            }
         }
 
         return $url;
