@@ -29,8 +29,10 @@ class PostmanCollectionBuilder
             $collection['auth'] = $this->makeAuth();
         }
 
+        $stats = $this->collectFolderStats($routes);
+
         foreach ($routes as $route) {
-            $this->pushRoute($collection['item'], $route);
+            $this->pushRoute($collection['item'], $route, $stats);
         }
 
         return $collection;
@@ -58,9 +60,9 @@ class PostmanCollectionBuilder
         ];
     }
 
-    protected function pushRoute(array &$items, array $route): void
+    protected function pushRoute(array &$items, array $route, array $stats): void
     {
-        $folderSegments = $this->folderSegments($route['uri']);
+        $folderSegments = $this->folderSegments($route['uri'], $stats);
 
         $current = &$items;
 
@@ -82,47 +84,74 @@ class PostmanCollectionBuilder
         $current[] = $this->makeItem($route);
     }
 
-    protected function folderSegments(string $uri): array
-    {
-        $segments = explode('/', trim($uri, '/'));
 
+    protected function collectFolderStats(array $routes): array
+    {
+        $exact = [];
+        $extended = [];
+
+        foreach ($routes as $route) {
+            $segments = $this->staticSegments($route['uri']);
+
+            if ($segments === []) {
+                continue;
+            }
+
+            $path = implode('/', $segments);
+            $exact[$path] = ($exact[$path] ?? 0) + 1;
+
+            array_pop($segments);
+
+            while ($segments !== []) {
+                $extended[implode('/', $segments)] = true;
+                array_pop($segments);
+            }
+        }
+
+        return ['exact' => $exact, 'extended' => $extended];
+    }
+
+    protected function folderSegments(string $uri, array $stats): array
+    {
+        $segments = $this->staticSegments($uri);
+
+        if ($segments === []) {
+            return [];
+        }
+
+        $path = implode('/', $segments);
+
+        $isSharedPath = ($stats['exact'][$path] ?? 0) > 1;
+        $hasDeeperRoutes = isset($stats['extended'][$path]);
+
+        if (! $isSharedPath && ! $hasDeeperRoutes) {
+            array_pop($segments);
+        }
+
+        return $segments;
+    }
+
+    protected function staticSegments(string $uri): array
+    {
         $ignored = config('postman-exporter.ignored_folder_segments', [
             'api',
         ]);
 
-        $folders = [];
+        $segments = [];
 
-        foreach ($segments as $index => $segment) {
-            // Ignore route parameters like {node}, {attendance}, {user}
+        foreach (explode('/', trim($uri, '/')) as $segment) {
             if ($this->isRouteParameter($segment)) {
                 continue;
             }
 
-            // Ignore root segments like "api"
             if (in_array($segment, $ignored, true)) {
                 continue;
             }
 
-            /*
-             * If this static segment comes immediately after a route parameter,
-             * it is usually an action, not a resource folder:
-             *
-             * /attendances/{attendance}/status
-             * /attendances/{attendance}/update-by-type
-             * /attendances/{attendance}/delete-by-type
-             *
-             * So do NOT create folders named status/update-by-type/delete-by-type.
-             */
-            $previous = $segments[$index - 1] ?? null;
-
-            if ($previous && $this->isRouteParameter($previous)) {
-                continue;
-            }
-
-            $folders[] = $segment;
+            $segments[] = $segment;
         }
 
-        return $folders;
+        return $segments;
     }
 
     protected function isRouteParameter(string $segment): bool
