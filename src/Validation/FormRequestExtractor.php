@@ -59,28 +59,45 @@ class FormRequestExtractor
         }
 
         $reflection = new ReflectionMethod($class, $method);
-
         $requests = [];
 
         foreach ($reflection->getParameters() as $parameter) {
             $type = $parameter->getType();
 
-            if (! $type || $type->isBuiltin()) {
+            if (! $type) {
                 continue;
             }
 
-            $requestClass = $type->getName();
+            $typeNames = [];
 
-            if (! class_exists($requestClass)) {
+            if ($type instanceof \ReflectionNamedType) {
+                if ($type->isBuiltin()) {
+                    continue;
+                }
+
+                $typeNames[] = $type->getName();
+            } elseif ($type instanceof \ReflectionUnionType) {
+                foreach ($type->getTypes() as $unionType) {
+                    if ($unionType instanceof \ReflectionNamedType && ! $unionType->isBuiltin()) {
+                        $typeNames[] = $unionType->getName();
+                    }
+                }
+            } else {
                 continue;
             }
 
-            if (is_subclass_of($requestClass, FormRequest::class)) {
-                $requests[] = $requestClass;
+            foreach (array_unique($typeNames) as $requestClass) {
+                if (! class_exists($requestClass)) {
+                    continue;
+                }
+
+                if (is_subclass_of($requestClass, FormRequest::class)) {
+                    $requests[] = $requestClass;
+                }
             }
         }
 
-        return $requests;
+        return array_values(array_unique($requests));
     }
 
     protected function makeRequest(string $class, Route $route): FormRequest
