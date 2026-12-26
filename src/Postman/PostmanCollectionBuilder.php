@@ -282,10 +282,10 @@ class PostmanCollectionBuilder
 
     protected function makeUrl(string $uri, array $parameters, array $query = []): array
     {
-        $rawUri = preg_replace('/\{([^}]+)\}/', ':$1', $uri);
+        $rawUri = preg_replace('/\{([^}?]+)\??\}/', ':$1', $uri);
 
         $path = array_map(function (string $segment) {
-            if (preg_match('/^\{([^}]+)\}$/', $segment, $matches)) {
+            if (preg_match('/^\{([^}?]+)\??\}$/', $segment, $matches)) {
                 return ':' . $matches[1];
             }
 

@@ -23,6 +23,11 @@
       "Ehsan\\PostmanExporter\\": "src/"
     }
   },
+  "autoload-dev": {
+    "psr-4": {
+      "Ehsan\\PostmanExporter\\Tests\\": "tests/"
+    }
+  },
   "require": {
     "php": "^8.2",
     "illuminate/support": "^10.0|^11.0|^12.0|^13.0",
@@ -33,6 +38,9 @@
   "require-dev": {
     "laravel/framework": "^10.0|^11.0|^12.0|^13.0",
     "orchestra/testbench": "^8.0|^9.0|^10.0|^11.0"
+  },
+  "scripts": {
+    "test": "phpunit"
   },
   "extra": {
     "laravel": {

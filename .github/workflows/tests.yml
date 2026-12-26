@@ -1,0 +1,44 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: PHP ${{ matrix.php }}, Laravel ${{ matrix.laravel }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.3', '8.4']
+        laravel: ['10', '11', '12', '13']
+        exclude:
+          # Laravel 13 needs PHP 8.3 or newer.
+          - php: '8.2'
+            laravel: '13'
+          # Laravel 10 does not officially support PHP 8.4.
+          - php: '8.4'
+            laravel: '10'
+
+    env:
+      # Laravel versions past end of life have open advisories, which Composer
+      # would refuse to install. Nothing here is deployed.
+      COMPOSER_NO_BLOCKING: '1'
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - run: composer update --with="laravel/framework:^${{ matrix.laravel }}.0" --prefer-dist --no-interaction --no-progress
+
+      - run: vendor/bin/phpunit
